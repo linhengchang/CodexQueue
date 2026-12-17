@@ -1,0 +1,103 @@
+name: CodexQueue release_v1.0
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: codexqueue-production
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository_id == '1452445137' && !github.event.deleted
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: mac
+            arch: arm64
+          - os: macos-latest
+            target: mac
+            arch: x64
+          - os: windows-latest
+            target: win
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --replace-registry-host=always --registry=https://registry.npmjs.org
+      - run: npm run build
+      - name: Build desktop installer
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            npx --no-install electron-builder --mac --dir --${{ matrix.arch }} --publish never
+            mkdir staging
+            mv release/mac*/"Auto Work.app" staging/
+            codesign --force --deep --sign - "staging/Auto Work.app"
+            codesign --verify --deep "staging/Auto Work.app"
+            ln -s /Applications staging/Applications
+            hdiutil create -volname 'Auto Work' -srcfolder staging -format UDZO release/AutoWork-mac-${{ matrix.arch }}.dmg
+            hdiutil verify release/AutoWork-mac-${{ matrix.arch }}.dmg
+          else
+            npx --no-install electron-builder --win nsis --x64 --publish never '-c.artifactName=AutoWork-win-x64.${ext}'
+          fi
+      - if: matrix.arch == 'arm64'
+        run: node scripts/preview.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}-${{ matrix.arch }}
+          path: |
+            release/*.dmg
+            release/*.exe
+            release/preview/index.html
+          if-no-files-found: error
+          retention-days: 3
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish installers to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: release_v1.0
+        run: |
+          set -euo pipefail
+          files=(AutoWork-mac-arm64.dmg AutoWork-mac-x64.dmg AutoWork-win-x64.exe)
+          for f in "${files[@]}" preview/index.html; do test -s "$f"; done
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          if [[ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then exit 1; fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" SHA256SUMS.txt --clobber
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true
+          else
+            gh release create "$TAG" "${files[@]}" SHA256SUMS.txt --title "$TAG" --target "$GITHUB_SHA" --latest --notes "Auto Work · macOS (Apple Silicon / Intel) · Windows x64"
+          fi
+      - name: Deploy read-only preview
+        run: |
+          set -euo pipefail
+          jwt=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=codexqueue-production" | jq -er .value)
+          echo "::add-mask::$jwt"
+          url=https://120.24.206.202/codexqueue/
+          curl -fsS --max-time 60 -H "Authorization: Bearer $jwt" --data-binary @preview/index.html "${url}_deploy" | grep -Fx "$GITHUB_SHA"
+          curl -fsS "$url" | cmp - preview/index.html

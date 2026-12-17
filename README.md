@@ -10,6 +10,20 @@ CodexQueue 是一个本地可视化开发任务调度工具，桌面窗口名称
 
 [安装与启动](#安装与启动) · [怎么使用](#怎么使用) · [功能清单](#功能清单) · [需求与设计](docs/requirements.md) · [详细使用说明](docs/usage.md)
 
+## 网页预览与下载
+
+[只读预览](https://120.24.206.202/codexqueue/) · [GitHub Releases](https://github.com/linhengchang/CodexQueue/releases/tag/release_v1.0)
+
+网页仅展示示例任务。请在 Releases 的 Assets 中按系统选择安装包，下载后在本机使用。Mac 版仅做临时签名，未经 Apple 公证，Windows 版未签名。
+
+| 系统 | 文件 |
+| --- | --- |
+| macOS · Apple 芯片 | `AutoWork-mac-arm64.dmg` |
+| macOS · Intel | `AutoWork-mac-x64.dmg` |
+| Windows · x64 | `AutoWork-win-x64.exe` |
+
+推送到 `main` 后，GitHub Actions 构建三个安装包，更新固定标签和同名 Release `release_v1.0`，替换安装包与 `SHA256SUMS.txt`，再通过 GitHub OIDC 更新只读页面。该标签跟随构建更新，不保留每次推送的独立版本。服务器只接收静态 HTML，不运行 Codex 任务。
+
 ## 功能清单
 
 | 功能 | 说明 |

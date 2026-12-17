@@ -1,0 +1,9 @@
+.downloads,.downloads>div:last-child{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.downloads{padding:18px 3%;background:#eff8f4;border-bottom:1px solid #d4e7dc;justify-content:space-between}
+.downloads strong{color:#194c3a;font-size:18px}
+.downloads small,.downloads p{color:#456455}
+.downloads p{margin-top:5px;font-size:12px;line-height:1.6}
+.downloads a{display:inline-flex;align-items:center;gap:5px;background:#1e654d;color:white;padding:10px 12px;border-radius:8px;text-decoration:none;font-weight:600;font-size:12px}
+.downloads a:hover{background:#154c39}
+.downloads a.source{background:transparent;color:#1e654d}
+.preview main :is(button,input,select,textarea){pointer-events:none;cursor:default}

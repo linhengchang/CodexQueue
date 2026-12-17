@@ -1,0 +1,15 @@
+[Unit]
+Description=CodexQueue static preview receiver
+After=network-online.target
+[Service]
+User=cqpreview
+ExecStart=/usr/local/bin/node /opt/codexqueue/receiver.mjs
+Restart=on-failure
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+NoNewPrivileges=true
+ReadWritePaths=/var/www/codexqueue
+MemoryMax=192M
+[Install]
+WantedBy=multi-user.target
